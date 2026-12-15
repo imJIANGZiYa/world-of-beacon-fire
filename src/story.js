@@ -45,21 +45,11 @@ function soundscape(){
   const active=new Set(),direction=V()
   const score=$('score')
   score.volume=.56
-  let blocked=false
-  function syncMusic(t,stop){
-    if(stop||!enabled){
-      if(!score.paused)score.pause()
-      return
-    }
-    if(blocked)return
-    if(score.paused||previous<0||Math.abs(score.currentTime-t)>.18){
-      score.currentTime=t
-    }
-    if(score.paused)score.play().catch(error=>{
-      if(error.name==='AbortError')return
-      blocked=true
-      $('sound').title='配乐未能播放，重新开启声音可重试'
-    })
+  let pending=false,attempt=0
+  function playMusic(){
+    const ticket=++attempt
+    pending=true
+    return score.play().finally(()=>{if(ticket===attempt)pending=false})
   }
   function init(){
     ctx=new AudioContext()
@@ -89,21 +79,45 @@ function soundscape(){
     active.clear();previous=-1
     wind.gain.setTargetAtTime(0,ctx.currentTime,.025)
   }
-  $('sound').onclick=async()=>{
-    if(!window.AudioContext){$('sound').textContent='声音不可用';return}
-    if(!ctx)init()
-    enabled=!enabled;clear()
-    blocked=false
-    $('sound').title=''
-    syncMusic(clock.value,paused)
+  function label(){
     $('sound').textContent=enabled?'关闭声音':'开启声音'
     $('sound').setAttribute('aria-pressed',String(enabled));$('sound').blur()
-    if(enabled)await ctx.resume()
-    else await ctx.suspend()
   }
-  return (t,stop,view)=>{
+  function mute(){
+    ++attempt;pending=false;enabled=false;score.pause();clear();label()
+    if(ctx)ctx.suspend().catch(()=>{})
+  }
+  async function enable(start){
+    if(!ctx)init()
+    if(score.error||score.networkState===3)score.load()
+    if(!start||score.currentTime!==0)score.currentTime=clock.value
+    // Both calls must run in the original click, before awaiting either promise.
+    const resumed=ctx.resume()
+    const playing=playMusic()
+    const ticket=attempt
+    await Promise.all([resumed,playing])
+    if(ticket!==attempt)return
+    // Permission sheets may stay open for seconds. Prime playback without
+    // letting the music run ahead while the scene is waiting for the viewer.
+    if(paused)score.pause()
+    enabled=true;label()
+  }
+  function lost(error){
+    if(error?.name==='AbortError'||!enabled)return
+    mute();notifyScene('配乐未能播放，点「开启声音」重试')
+  }
+  score.addEventListener('error',lost)
+  score.addEventListener('waiting',()=>{
+    if(enabled&&!paused)notifyScene('正在缓冲配乐…')
+  })
+  $('sound').onclick=()=>{
+    if(enabled)mute()
+    else enable(false).catch(()=>{mute();notifyScene('音频加载失败，请检查网络后重试')})
+  }
+  function listen(t,stop,view){
     if(!enabled)return
-    syncMusic(t,stop)
+    if(stop&&!score.paused)score.pause()
+    if(!stop&&score.paused&&!pending&&!score.ended)playMusic().catch(lost)
     if(stop||previous>t||t-previous>.36){if(previous!==-1)clear();if(stop)return}
     view.getWorldDirection(direction)
     if(ctx.listener.forwardX){
@@ -129,4 +143,11 @@ function soundscape(){
     }
     previous=t
   }
+  // The media clock owns playback. Only explicit timeline operations seek the file.
+  listen.time=()=>!enabled?null:score.ended?film.duration:score.currentTime
+  listen.seek=t=>{if(enabled){clear();score.currentTime=t}}
+  listen.enable=()=>enable(true)
+  listen.begin=()=>enabled?playMusic():Promise.resolve()
+  listen.mute=mute
+  return listen
 }

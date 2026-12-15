@@ -1,6 +1,6 @@
 const settings={seed:673,crowd:lowCost?98:170,grass:lowCost?3000:6300,eye:1.04,pitch:.218,fov:56}
 const $=id=>document.getElementById(id),nav=document.querySelector('nav')
-window.addEventListener('error',()=>{$('status').hidden=false;$('status').textContent='未能启动场景，请用支持 WebGL 2 的浏览器打开。'})
+window.addEventListener('error',()=>{$('status').hidden=false;$('hint').textContent=$('status').textContent='未能启动场景，请用支持 WebGL 2 的浏览器打开。'})
 const renderer=new T.WebGLRenderer({antialias:!lowCost,alpha:false})
 document.body.appendChild(renderer.domElement)
 const canvas=renderer.domElement
@@ -27,7 +27,7 @@ storyAt(0);effects(0);moveFigures(0);meadow.update()
 let lastPose=0
 const lightMaps=bakeLight(renderer)
 bindLighting($('light'),()=>lightMaps.update(clock.value,true))
-let pitch,yaw,zoom,point,paused=false,timer,frozenView
+let pitch,yaw,zoom,point,paused=true,timer,frozenView,started=false
 function resize(){
   if(renderer.xr.isPresenting)return
   frozenView=null
@@ -38,6 +38,7 @@ function resize(){
   renderer.setSize(innerWidth,innerHeight)
 }
 function home(){
+  motion.reset()
   pitch=settings.pitch;yaw=zoom=0;camera.position.set(0,0,0);resize()
 }
 function wake(){
@@ -52,6 +53,7 @@ function pause(){
 }
 function seek(t){
   clock.value=T.MathUtils.clamp(t,0,film.duration)
+  listen.seek(clock.value)
   lastPose=-1;last=0;$('freeze').textContent=paused?'继续':'暂停';wake()
 }
 $('rate').onchange=()=>{film.fps=Number($('rate').value);lastPose=-1;$('rate').blur();wake()}
@@ -63,6 +65,11 @@ $('chapter').onchange=()=>{
 }
 $('again').onclick=()=>{seek(0);paused=false;$('freeze').textContent='暂停';$('again').blur()}
 window.onresize=resize
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&started&&!paused&&!renderer.xr.isPresenting){
+    pause();listen(clock.value,true,camera)
+  }
+})
 canvas.onpointerdown=e=>{
   point=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)
 }
@@ -88,6 +95,7 @@ $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docum
 document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'退出':'全屏'}
 nav.onclick=e=>{e.target.blur();wake()}
 window.onkeydown=e=>{
+  if(!started)return
   if(e.target.tagName==='BUTTON'||e.target.tagName==='SELECT')return
   if(e.code==='KeyB'&&!e.repeat){
     expressive.value=1-expressive.value
@@ -100,26 +108,17 @@ window.onkeydown=e=>{
   if(e.code==='Space'){e.preventDefault();pause()}
   wake()
 }
-if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
-  $('vr').hidden=!ok
-  $('vr').onclick=async()=>{
-    try{
-      let session=await navigator.xr.requestSession('immersive-vr')
-      await renderer.xr.setSession(session)
-      renderer.xr.setFoveation(lowCost?.62:.35)
-      camera.rotation.set(0,0,0)
-      $('again').click()
-      session.addEventListener('select',pause)
-      session.addEventListener('end',()=>{last=0;home();wake()})
-    }catch{ $('vr').textContent='重试 VR' }
-  }
-}).catch(()=>{})
+const motion=installCover()
 home();wake()
 let last=0
 renderer.setAnimationLoop((now,xrFrame)=>{
+  if(!started&&last)return
   if(!renderer.xr.isPresenting)camera.rotation.set(pitch,yaw,0,'YXZ')
   const changed=sampleViewer(xrFrame)
-  if(!paused&&last)clock.value=Math.min(film.duration,clock.value+Math.max(0,Math.min(.25,(now-last)/1000)))
+  if(!paused){
+    const music=listen.time()
+    clock.value=Math.min(film.duration,music??(clock.value+(last?Math.max(0,Math.min(.25,(now-last)/1000)):0)))
+  }
   if(clock.value>=film.duration){if(!paused)wake();paused=true;$('freeze').textContent='重播'}
   const t=clock.value
   // A stationary paused desktop view needs no new GPU work. Keep XR head tracking live.
@@ -142,7 +141,7 @@ renderer.setAnimationLoop((now,xrFrame)=>{
   $('stamp').textContent=(t>=60?'1:00':'0:'+String(Math.floor(t)).padStart(2,'0'))+' / 1:00'
   last=now
   renderer.render(world,camera)
-  listen(t,paused,renderer.xr.isPresenting?renderer.xr.getCamera():camera)
+  if(started)listen(t,paused,renderer.xr.isPresenting?renderer.xr.getCamera():camera)
   $('status').hidden=true
 })
 

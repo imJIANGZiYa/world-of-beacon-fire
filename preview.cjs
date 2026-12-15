@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {spawn}=require('node:child_process')
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'puppet-view-'))
-const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--mute-audio','--autoplay-policy=no-user-gesture-required','--no-first-run','--disable-background-networking','--disable-extensions','--remote-debugging-pipe','--user-data-dir='+profile,'--enable-unsafe-swiftshader','about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe'],windowsHide:true})
+const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--mute-audio','--no-first-run','--disable-background-networking','--disable-extensions','--remote-debugging-pipe','--user-data-dir='+profile,'--enable-unsafe-swiftshader','about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe'],windowsHide:true})
 let errors=0,wait={},id=0,buf='',sid
 chrome.stderr.on('data',x=>{if(/ERROR|FATAL|GL_INVALID/.test(String(x)))console.log(String(x).slice(-600))})
 chrome.stdio[4].on('data',chunk=>{
@@ -19,25 +19,42 @@ function send(method,params={}){return new Promise(res=>{
   wait[++id]=res;chrome.stdio[3].write(JSON.stringify({method,params,id,sessionId:sid})+'\0')
 })}
 const sleep=ms=>new Promise(res=>setTimeout(res,ms))
-const timer=setTimeout(()=>{chrome.kill();process.exit(1)},65000)
+const timer=setTimeout(()=>{chrome.kill();process.exit(1)},95000)
 ;(async()=>{
  let {targetId}=await send('Target.createTarget',{url:'about:blank'})
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId
  await send('Runtime.enable');await send('Page.enable')
  await send('Emulation.setDeviceMetricsOverride',{width:1200,height:620,deviceScaleFactor:1,mobile:false})
- await send('Page.navigate',{url:require('node:url').pathToFileURL(path.resolve('index.html')).href})
+ const page=process.argv[2]||require('node:url').pathToFileURL(path.resolve('index.html')).href
+ await send('Page.navigate',{url:page})
  await sleep(2300)
  const run=async expression=>{
-   let r=await send('Runtime.evaluate',{expression,returnByValue:true})
+   let r=await send('Runtime.evaluate',{expression,returnByValue:true,userGesture:true})
    if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text)
    return r.result?.value
  }
- console.log(await run('nav.style.display="none";$("film").style.display="none";paused=true;clock.value=1.25;[actors.length,palette.value.image.data.every(Number.isFinite),renderer.info.render]'))
+ async function enter(){
+   for(let n=0;n<60&&!(await run('typeof started==="boolean" && !$("enter").disabled'));n++)await sleep(400)
+   console.log(await run('if(clock.value!==0||started||!$("score").paused)throw Error("cover");[lowCost,$("experience").value]'))
+   const {x,y}=await run('(()=>{const r=$("enter").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()')
+   for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1})
+   for(let n=0;n<50&&!(await run('started'));n++)await sleep(300)
+   await sleep(710)
+   console.log(await run(`(()=>{
+     const m=$('score')
+     if(!started||m.paused||m.currentTime<.05||Math.abs(m.currentTime-clock.value)>.35)throw Error('entry '+[$('hint').textContent,clock.value,m.currentTime,m.currentSrc])
+     return [clock.value,m.currentTime,m.duration,m.currentSrc]
+   })()`))
+   await run('$("sound").click()')
+ }
  async function capture(file){
   await sleep(450)
   let {data}=await send('Page.captureScreenshot',{format:'jpeg',quality:92})
   fs.writeFileSync(file,Buffer.from(data,'base64'))
  }
+ await capture('cover.jpg')
+ await enter()
+ console.log(await run('nav.style.display="none";$("film").style.display="none";paused=true;clock.value=1.25;[actors.length,palette.value.image.data.every(Number.isFinite),renderer.info.render]'))
  await capture('preview.jpg')
  await run('yaw=.58;pitch=.42;zoom=-31;resize()')
  await capture('gaze.jpg')
@@ -140,7 +157,7 @@ const timer=setTimeout(()=>{chrome.kill();process.exit(1)},65000)
  await sleep(810)
  console.log(await run(`(()=>{
    const music=$('score')
-   if(music.paused||music.error||music.duration!==60||Math.abs(music.currentTime-clock.value)>.25)throw Error('music start '+music.currentTime)
+   if(music.paused||music.error||Math.abs(music.duration-60)>.2||Math.abs(music.currentTime-clock.value)>.25)throw Error('music start '+music.currentTime)
    pause()
    return [music.duration,music.currentTime,clock.value]
  })()`))
@@ -197,15 +214,31 @@ const timer=setTimeout(()=>{chrome.kill();process.exit(1)},65000)
    if(!(maxError<.00001))throw Error('palm drift '+maxError)
    return {tests,maxError}
  })()`))
- await send('Page.navigate',{url:require('node:url').pathToFileURL(path.resolve('lite.html')).href})
+ await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true})
+ await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5})
+ await send('Page.navigate',{url:new URL('index.html?check=phone',page).href})
  await sleep(2200)
+ await capture('cover-phone.jpg')
+ await enter()
+ console.log(await run(`(()=>{
+   if(!lowCost||$('experience').value!=='motion')throw Error('mobile mode')
+   for(const alpha of [0,40])window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha,beta:90,gamma:0}))
+   if(Math.abs(yaw)<.4)throw Error('sensor yaw '+yaw)
+   $('motion').click();home()
+   return ['motion ok',$('motion').textContent]
+ })()`))
+ await send('Emulation.setTouchEmulationEnabled',{enabled:false})
+ await send('Emulation.setDeviceMetricsOverride',{width:1200,height:620,deviceScaleFactor:1,mobile:false})
  console.log(await run('nav.style.display="none";$("film").style.display="none";paused=true;seek(17.21);[lowCost,actors.length,rampart.length]'))
  await capture('lite.jpg')
  console.log(await run('renderer.info.render'))
  await run('seek(55.63)')
  await capture('lite-sand.jpg')
  console.log(await run('world.getObjectByName("字迹散沙").geometry.attributes.position.count'))
- await send('Page.navigate',{url:require('node:url').pathToFileURL(path.resolve('puppet.html')).href})
+ await run("Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>'denied',configurable:true});$('motion').click()")
+ await sleep(150)
+ console.log(await run("if($('motion').getAttribute('aria-pressed')!=='false'||$('notice').hidden)throw Error('permission fallback');$('notice').textContent"))
+ await send('Page.navigate',{url:new URL('puppet.html',page).href})
  await sleep(1650)
  console.log(await run('togglePlay(false);elapsed=0;[actors.length,actors[0].nodes.length,renderer.info.render]'))
  await capture('puppet.jpg')

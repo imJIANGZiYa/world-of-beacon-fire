@@ -1,0 +1,39 @@
+body.opening :is(nav,#film,#mode){display:none}
+#cover{position:fixed;inset:0;z-index:4;background:linear-gradient(90deg,#160f0908 5%,#17120f30 35%,#18130fc9 65%,#16100ee8),linear-gradient(0deg,#100d09a6,transparent 54%),url(../preview.jpg) 25% 50%/cover no-repeat;display:grid;align-items:center;overflow:auto}
+#cover[hidden]{display:none}
+.front{margin-left:48%;width:48%;text-align:center;padding:30px 12px;color:#f5e1bd;text-shadow:0 1px 8px #140905}
+.eyebrow{letter-spacing:.34em;font-size:13px;color:#d9bd91;display:flex;align-items:center;justify-content:center;gap:14px}
+.eyebrow:before,.eyebrow:after{content:"";width:43px;height:1px;background:#cfaf765e}
+#title{position:relative;display:inline-block;margin:.17em 0 0;line-height:1.15;font:normal clamp(96px,11.5vw,172px)/1.15 STXingkai,"华文行楷",KaiTi,"Kaiti SC",serif;letter-spacing:.07em;text-indent:.07em;color:#f2d7a5}
+#title em{position:absolute;top:17%;left:100%;font:normal clamp(14px,1.42vw,23px)/1.15 KaiTi,serif;writing-mode:vertical-rl;background:#862f20eb;border:1px solid #ce7658;outline:1px solid #802f20;letter-spacing:.18em;text-indent:0;padding:.35em .14em .15em;transform:rotate(4deg);color:#ffdfb2}
+.verse{font:clamp(15px,1.6vw,22px) KaiTi,"Kaiti SC",serif;margin:1em 0 clamp(26px,6.5vh,76px);letter-spacing:.12em}
+#enter{background:linear-gradient(100deg,#772e23,#93422c,#722d20);border:1px solid #d8ae78;box-shadow:inset 0 0 0 3px #552313,0 5px 22px #0003;color:#ffedc6;letter-spacing:.32em;text-indent:.32em;min-width:222px;padding:15px 24px;font-size:18px}
+#enter:not(:disabled):hover,#enter:focus-visible{filter:brightness(1.2)}
+#enter:disabled{opacity:.75;cursor:wait;font-size:15px}
+.device{margin:18px auto 0;display:flex;align-items:center;justify-content:center;gap:12px;color:#eed5af}
+.device select{font:inherit;letter-spacing:.12em;color:inherit;background:#2119128c;border:0;padding:6px;cursor:pointer}
+.device option{background:#271d15}
+#quality{border-left:1px solid #e2c38e69;padding-left:14px;font-size:13px;letter-spacing:.1em}
+#hint,#silent{font-size:13px;color:#d7c3a4;letter-spacing:.1em;margin:10px 0 0;line-height:1.65}
+#silent{text-decoration:underline}
+#notice{position:fixed;z-index:3;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#211910eb;padding:10px 14px;max-width:90vw;width:max-content;pointer-events:none}
+@media(max-aspect-ratio:1/1){
+  #cover{align-items:end;background:linear-gradient(0deg,#130f0c 0%,#17100dd9 32%,#130f0c42 73%,#1e140e10),url(../preview.jpg) 9% top/auto 84% no-repeat,#18110e}
+  .front{margin:0;width:100%;padding-bottom:max(env(safe-area-inset-bottom),8vh)}
+  #title{font-size:clamp(82px,21vw,146px)}
+  .verse{margin-bottom:4vh}
+}
+@media(max-height:520px){
+  .front{padding:12px 4px}
+  #title{font-size:69px;margin-top:.07em}
+  .verse{margin:6px 0 18px;font-size:14px}
+  #enter{padding:12px}
+  .device,#hint{margin-top:7px}
+  .eyebrow{font-size:11px;gap:5px}
+  #film{bottom:58px}
+  nav{bottom:max(6px,env(safe-area-inset-bottom))}
+}
+@media(max-width:560px){
+  nav[aria-label="场景控制"]{white-space:normal;display:grid;grid-template-columns:repeat(4,max-content);bottom:max(8px,env(safe-area-inset-bottom))}
+  #film{bottom:calc(96px + env(safe-area-inset-bottom))}
+}

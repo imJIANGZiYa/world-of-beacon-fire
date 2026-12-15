@@ -1,4 +1,9 @@
-const lowCost=new URLSearchParams(location.search).get('quality')==='lite'||/PICO|Quest|Android/i.test(navigator.userAgent)
+const headset=/PICO|Quest|Oculus|Vive Focus|Wolvic/i.test(navigator.userAgent)
+const handheld=!headset&&(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||
+  (navigator.maxTouchPoints>1&&(matchMedia('(pointer:coarse)').matches||navigator.platform==='MacIntel')))
+const qualityChoice=new URLSearchParams(location.search).get('quality')
+const lowCost=qualityChoice==='lite'||(qualityChoice!=='full'&&(headset||handheld||
+  navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4))
 // Static geometry, moving light in the air. Both eyes share the same light-space data.
 const illumination={
   flare:{value:new THREE.Vector4(0,0,0,0)},story:{value:new THREE.Vector4(1,1,0,0)},lit:{value:1},sunDir:{value:new THREE.Vector3(.58,.513,-1).normalize()},
