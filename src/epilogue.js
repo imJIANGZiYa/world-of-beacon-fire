@@ -11,23 +11,39 @@ const erosionGLSL=`
 `
 
 function installEpilogue(){
-  const w=2048,h=496,ratio=h/w
+  // A constrained 2D canvas must not prevent the 3D scene from starting.
+  try{return buildEpilogue()}catch(error){
+    console.warn('Using text for the closing verse',error)
+    const verse=document.createElement('div')
+    verse.textContent=lastVerse.join('\n')
+    verse.style.cssText='position:fixed;top:15%;left:0;width:100%;white-space:pre;text-align:center;color:#f2d7a5;text-shadow:0 1px 5px #24140a;font:clamp(15px,4.6vw,42px)/1.6 KaiTi,serif;pointer-events:none'
+    document.body.appendChild(verse)
+    return t=>{
+      verse.hidden=t<47||t>58
+      if(!verse.hidden)verse.style.opacity=Math.min(1,(t-47)/2,(58-t)/4)
+    }
+  }
+}
+function buildEpilogue(){
+  const scale=lowCost?.5:1,w=2048*scale,h=496*scale,ratio=h/w
   const sheet=document.createElement('canvas')
   sheet.width=w;sheet.height=h
   const pen=sheet.getContext('2d',{willReadFrequently:true})
+  pen.scale(scale,scale)
   pen.font='126px STXingkai,"华文行楷",KaiTi,STKaiti,"Kaiti SC","Noto Serif CJK SC",serif'
   pen.textAlign='center';pen.textBaseline='middle'
   pen.fillStyle='#fff'
   const advance=c=>'，。'.includes(c)?71:137
   lastVerse.forEach((row,j)=>{
     const width=Array.from(row).reduce((sum,c)=>sum+advance(c),0)
-    let x=(w-width)/2+12
+    let x=(w/scale-width)/2+12
     for(const c of row){
       const step=advance(c)
-      pen.fillText(c,x+step/2,h*.5+(j-.5)*175)
+      pen.fillText(c,x+step/2,h/scale*.5+(j-.5)*175)
       x+=step
     }
   })
+  pen.setTransform(1,0,0,1,0,0)
   const pixels=pen.getImageData(0,0,w,h).data
   // Red carries the sharp silhouette, green a soft contact shadow.
   const blur=document.createElement('canvas')
@@ -42,8 +58,9 @@ function installEpilogue(){
   pen.globalCompositeOperation='destination-over'
   pen.fillStyle='#000';pen.fillRect(0,0,w,h)
   pen.globalCompositeOperation='lighter'
-  pen.filter='blur(10px)'
-  pen.drawImage(blur,0,5)
+  pen.filter='blur('+10*scale+'px)'
+  pen.drawImage(blur,0,5*scale)
+  blur.width=blur.height=0
   pen.filter='none'
   const texture=new T.CanvasTexture(sheet)
   const uniforms={ink,time:clock,lettering:{value:texture},pixelScale:{value:1}}
@@ -88,7 +105,7 @@ function installEpilogue(){
   const points=[],variation=[]
   let s=721
   const random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)
-  const stride=lowCost?4:2
+  const stride=2
   for(let y=0;y<h;y+=stride)for(let x=0;x<w;x+=stride){
     const i=4*(y*w+x)
     if(pixels[i+3]<65)continue

@@ -2,7 +2,8 @@ const headset=/PICO|Quest|Oculus|Vive Focus|Wolvic/i.test(navigator.userAgent)
 const handheld=!headset&&(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||
   (navigator.maxTouchPoints>1&&(matchMedia('(pointer:coarse)').matches||navigator.platform==='MacIntel')))
 const qualityChoice=new URLSearchParams(location.search).get('quality')
-const lowCost=qualityChoice==='lite'||(qualityChoice!=='full'&&(headset||handheld||
+const safeQuality=qualityChoice==='safe'
+const lowCost=safeQuality||qualityChoice==='lite'||(qualityChoice!=='full'&&(headset||handheld||
   navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4))
 // Static geometry, moving light in the air. Both eyes share the same light-space data.
 const illumination={
@@ -58,8 +59,9 @@ function bakeFigureAO(geometry){
 
 // Cache broad, filtered shadow visibility in four slices along the light axis.
 // Only airborne particles use these slices. The more detailed surface shadows stay intact.
-function fogSlices(renderer,depth){
-  const target=new T.WebGLRenderTarget(512,512,{
+function fogSlices(renderer,depth,target){
+  const size=safeQuality?192:lowCost?256:512
+  if(!target)target=new T.WebGLRenderTarget(size,size,{
     depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const mat=new T.ShaderMaterial({
@@ -73,7 +75,7 @@ function fogSlices(renderer,depth){
         for(int j=0;j<4;j++){
           float z=.5-(float(j)*16.-4.)/179.9;
           for(int k=0;k<4;k++){
-            vec2 off=(vec2(float(k%2),float(k/2))-.5)/512.;
+            vec2 off=(vec2(float(k%2),float(k/2))-.5)/${size}.;
             layers[j]+=.25*texture(sourceDepth,vec3(coord+off,z));
           }
         }
@@ -135,15 +137,15 @@ function bakeLight(renderer,studio=false){
     L[key].value=map
     return target
   }
-  const fine=bake(studio?1024:lowCost?768:1536,studio?1.15:6,V(0,1,0),'nearSun','nearVP')
-  const wide=studio?fine:bake(lowCost?1024:2048,51,V(4,4,-8),'farSun','farVP')
+  const fine=bake(studio?1024:safeQuality?512:lowCost?768:1536,studio?1.15:6,V(0,1,0),'nearSun','nearVP')
+  const wide=studio?fine:bake(safeQuality?640:lowCost?1024:2048,51,V(4,4,-8),'farSun','farVP')
   if(studio){L.farSun.value=L.nearSun.value;L.farVP.value.copy(L.nearVP.value)}
 
   const volume=studio?null:fogSlices(renderer,wide.depthTexture)
   L.airVisibility.value=volume?.texture??null
   // The haze uses a low-frequency visibility field. Refresh only the two surface maps.
   function update(t,force=false){
-    if(!L.lit.value)return
+    if(!L.lit.value&&!force)return
     const xr=renderer.xr.enabled,previous=renderer.getRenderTarget()
     renderer.xr.enabled=false
     for(const [i,pass] of cameras.entries()){
@@ -155,7 +157,11 @@ function bakeLight(renderer,studio=false){
     renderer.setRenderTarget(previous)
     renderer.xr.enabled=xr
   }
-  return {fine,wide,volume,update}
+  function restore(t){
+    update(t,true)
+    if(volume)fogSlices(renderer,wide.depthTexture,volume)
+  }
+  return {fine,wide,volume,update,restore}
 }
 const lightingGLSL=`
 uniform float lit,studioLight;

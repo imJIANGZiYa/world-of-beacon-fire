@@ -1,9 +1,20 @@
 const settings={seed:673,crowd:lowCost?98:170,grass:lowCost?3000:6300,eye:1.04,pitch:.218,fov:56}
 const $=id=>document.getElementById(id),nav=document.querySelector('nav')
-window.addEventListener('error',()=>{$('status').hidden=false;$('hint').textContent=$('status').textContent='未能启动场景，请用支持 WebGL 2 的浏览器打开。'})
-const renderer=new T.WebGLRenderer({antialias:!lowCost,alpha:false})
-document.body.appendChild(renderer.domElement)
-const canvas=renderer.domElement
+if(sceneBoot.failed)throw Error('Scene dependencies unavailable')
+const canvas=document.createElement('canvas')
+function createRenderer(){
+  // Use the actual drawing canvas, never a second context just to probe support.
+  const options={antialias:!lowCost,alpha:false,depth:true,stencil:false}
+  let context=canvas.getContext('webgl2',options)
+  if(!context)context=canvas.getContext('webgl2',{antialias:false})
+  if(!context){
+    sceneBoot.fail('暂时无法启动 WebGL 2，请关闭其他图形页面后重试',true)
+    throw Error('WebGL 2 context unavailable')
+  }
+  return new T.WebGLRenderer({canvas,context,...options})
+}
+const renderer=createRenderer()
+document.body.appendChild(canvas)
 const camera=new T.PerspectiveCamera(settings.fov,1,.035,220)
 camera.rotation.order='YXZ'
 renderer.xr.enabled=true
@@ -34,8 +45,9 @@ function resize(){
   camera.aspect=innerWidth/innerHeight
   camera.fov=Math.min(87,settings.fov+Math.max(0,1.5-camera.aspect)*31)+zoom
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,lowCost?1:1.5,(lowCost?1280:1800)/innerWidth))
-  renderer.setSize(innerWidth,innerHeight)
+  const ratio=Math.min(devicePixelRatio,safeQuality?.8:lowCost?1:1.5,(safeQuality?900:lowCost?1280:1800)/Math.max(innerWidth,innerHeight))
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+  canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px'
 }
 function home(){
   motion.reset()
@@ -110,9 +122,44 @@ window.onkeydown=e=>{
 }
 const motion=installCover()
 home();wake()
-let last=0
+let last=0,firstFrame=true,interrupted=false,recoveryTimer
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  interrupted=true
+  if(started){
+    if(!paused)pause()
+    listen(clock.value,true,camera)
+    notifyScene('画面暂时中断，正在恢复…')
+  }else{
+    $('enter').disabled=true
+    $('enter').textContent='正在恢复画面…'
+  }
+  scheduleRecovery()
+})
+function scheduleRecovery(){
+  clearTimeout(recoveryTimer)
+  if(interrupted&&!document.hidden){
+    recoveryTimer=setTimeout(()=>sceneBoot.fail('图形资源暂时不可用，请重试',true),6000)
+  }
+}
+document.addEventListener('visibilitychange',scheduleRecovery)
+canvas.addEventListener('webglcontextrestored',()=>{
+  if(sceneBoot.failed)return
+  // Three rebuilds the GL state. Refill the targets that were baked only once.
+  try{
+    resize()
+    lightMaps.restore(clock.value)
+    last=0;lastPose=-1;interrupted=false
+    clearTimeout(recoveryTimer)
+    if(started){wake();notifyScene('画面已恢复，点「继续」播放')}
+    else firstFrame=true
+  }catch(error){
+    console.warn(error)
+    sceneBoot.fail('画面恢复失败，请重试',true)
+  }
+})
 renderer.setAnimationLoop((now,xrFrame)=>{
-  if(!started&&last)return
+  if(sceneBoot.failed||interrupted||(!started&&!firstFrame))return
   if(!renderer.xr.isPresenting)camera.rotation.set(pitch,yaw,0,'YXZ')
   const changed=sampleViewer(xrFrame)
   if(!paused){
@@ -142,6 +189,11 @@ renderer.setAnimationLoop((now,xrFrame)=>{
   last=now
   renderer.render(world,camera)
   if(started)listen(t,paused,renderer.xr.isPresenting?renderer.xr.getCamera():camera)
-  $('status').hidden=true
+  if(firstFrame&&!renderer.getContext().isContextLost()){
+    firstFrame=false
+    sceneBoot.ready()
+    $('status').hidden=true
+    $('enter').disabled=false;$('enter').textContent='进入体验'
+  }
 })
 

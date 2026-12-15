@@ -8,7 +8,8 @@ function notifyScene(message){
 
 // Use the device's forward vector, excluding roll, so the horizon stays level.
 function installMotion(){
-  const supported=handheld&&window.isSecureContext&&!!window.DeviceOrientationEvent
+  let supported=false
+  try{supported=handheld&&window.isSecureContext&&!!window.DeviceOrientationEvent}catch{}
   const button=document.createElement('button')
   button.id='motion';button.hidden=!supported
   nav.insertBefore(button,$('home'))
@@ -68,15 +69,15 @@ function installMotion(){
 function installCover(){
   const choices=$('experience'),enter=$('enter'),hint=$('hint'),silent=$('silent')
   const motion=installMotion()
-  $('quality').textContent=lowCost?'轻量画质':'标准画质'
+  $('quality').textContent=safeQuality?'兼容画质':lowCost?'轻量画质':'标准画质'
   if(motion.supported)choices.add(new Option('体感环视','motion',true,true))
   function explain(){
     hint.textContent=choices.value==='motion'?'允许动作访问后，转动手机环视 · 建议佩戴耳机':
       choices.value==='vr'?'戴好头显，进入后转头环视':'建议佩戴耳机'
   }
   choices.onchange=explain;explain()
-  if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
-    if(!ok)return
+  Promise.resolve().then(()=>navigator.xr?.isSessionSupported?.('immersive-vr')).then(ok=>{
+    if(!ok||sceneBoot.failed)return
     $('vr').hidden=false
     choices.add(new Option('沉浸 VR','vr',false,headset))
     if(!enter.disabled)explain()
@@ -102,19 +103,26 @@ function installCover(){
   }
   $('vr').onclick=beginVR
   let generation=0
+  // Losing the context during the permission sheet must cancel the old click.
+  canvas.addEventListener('webglcontextlost',()=>{
+    if(started||sceneBoot.failed)return
+    generation++
+    motion.stop();listen.mute()
+    choices.disabled=false;silent.hidden=true;explain()
+  })
   async function start(withSound){
     const id=++generation
     enter.disabled=choices.disabled=true
     enter.textContent='正在入场…'
     silent.hidden=true
     const wait=setTimeout(()=>{
-      if(id===generation){hint.textContent='配乐仍在加载，可继续等待或静音进入';silent.hidden=false}
+      if(id===generation&&!sceneBoot.failed){hint.textContent='配乐仍在加载，可继续等待或静音进入';silent.hidden=false}
     },5500)
     try{
       const sound=withSound?listen.enable():Promise.resolve(listen.mute())
       const mode=choices.value==='vr'?beginVR():choices.value==='motion'?motion.start():Promise.resolve()
       await Promise.all([sound,mode])
-      if(id!==generation)return
+      if(id!==generation||sceneBoot.failed)return
       // Only rewind if a permission dialog delayed the start.
       if(listen.time()>.15)listen.seek(0)
       started=true
@@ -123,7 +131,7 @@ function installCover(){
       $('freeze').textContent='暂停';wake()
       if(!withSound)notifyScene('已静音，可随时开启声音')
     }catch{
-      if(id!==generation)return
+      if(id!==generation||sceneBoot.failed)return
       motion.stop();listen.mute()
       if(renderer.xr.isPresenting)renderer.xr.getSession().end().catch(()=>{})
       enter.disabled=choices.disabled=false
@@ -133,6 +141,5 @@ function installCover(){
     }finally{clearTimeout(wait)}
   }
   enter.onclick=()=>start(true);silent.onclick=()=>start(false)
-  enter.disabled=false;enter.textContent='进入体验'
   return motion
 }

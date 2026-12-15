@@ -58,10 +58,43 @@ button:hover,button:focus-visible{background:#91432f}
 <output id="stamp">0:00 / 1:00</output><button id="sound" aria-pressed="false">开启声音</button><button id="again">重播</button>
 </section>
 <div id="mode" hidden></div><nav aria-label="场景控制"><span>拖动环看 · B 对比</span><button id="light" title="L 切换光照" aria-pressed="true">增强光照</button><button onclick="location.href='puppet.html'">木偶</button><button id="gate">城关</button><button id="ridge">远山</button><button id="home" title="R">归位</button><button id="freeze" title="空格">暂停</button><button id="full">全屏</button><button id="vr" hidden>进入 VR</button></nav>
+<script>
+// Watch only the scene's own scripts and only until the first frame succeeds.
+const sceneBoot=(()=>{
+  const enter=document.getElementById('enter'),hint=document.getElementById('hint')
+  let failed=false
+  function fail(message,graphics=false){
+    if(failed)return
+    failed=true
+    hint.textContent=message
+    document.getElementById('cover').hidden=false
+    document.body.classList.add('opening')
+    document.getElementById('experience').disabled=true
+    document.getElementById('silent').hidden=true
+    enter.disabled=false
+    enter.textContent=graphics?'以兼容画质重试':'重新加载'
+    enter.onclick=()=>{
+      const url=new URL(location.href)
+      if(graphics)url.searchParams.set('quality','safe')
+      if(url.href===location.href)location.reload()
+      else location.replace(url.href)
+    }
+  }
+  function onError(event){
+    const file=event.target instanceof HTMLScriptElement?event.target.src:event.filename
+    if(!file||!Array.from(document.scripts).some(script=>script.src===file))return
+    const name=file.split('/').pop().split('?')[0]
+    if(event.target instanceof HTMLScriptElement)fail('场景文件未能加载 · '+name+'，请检查连接后重试')
+    else fail('场景启动中断 · '+name+' 第 '+event.lineno+' 行',true)
+  }
+  window.addEventListener('error',onError,true)
+  return {fail,get failed(){return failed},ready(){window.removeEventListener('error',onError,true)}}
+})()
+</script>
 <script src="vendor/three.min.js"></script>
-<script src="src/light.js?v=2"></script><script src="src/motion.js"></script><script src="src/paint.js"></script>
+<script src="src/light.js?v=4"></script><script src="src/motion.js"></script><script src="src/paint.js"></script>
 <script src="src/puppet.js"></script>
 <script src="src/ranges.js"></script><script src="src/field.js"></script>
-<script src="src/fortress.js"></script><script src="src/air.js"></script><script src="src/gaze.js"></script><script src="src/march.js"></script><script src="src/props.js"></script><script src="src/wallcast.js"></script><script src="src/cinders.js"></script><script src="src/story.js?v=3"></script><script src="src/epilogue.js"></script><script src="src/experience.js?v=3"></script><script src="src/main.js?v=2"></script>
+<script src="src/fortress.js"></script><script src="src/air.js"></script><script src="src/gaze.js"></script><script src="src/march.js"></script><script src="src/props.js"></script><script src="src/wallcast.js"></script><script src="src/cinders.js"></script><script src="src/story.js?v=4"></script><script src="src/epilogue.js?v=4"></script><script src="src/experience.js?v=4"></script><script src="src/main.js?v=4"></script>
 </body></html>
 

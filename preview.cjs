@@ -12,7 +12,7 @@ chrome.stdio[4].on('data',chunk=>{
     if(m.id)wait[m.id](m.result??m.error)
     if(m.method==='Runtime.exceptionThrown'||(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'))errors++
     if(m.method==='Runtime.exceptionThrown')console.log(m.params.exceptionDetails.exception?.description??m.params.exceptionDetails.text)
-    if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')console.log(m.params.args[0].value.slice(-950))
+    if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')console.log(String(m.params.args[0].value).slice(-950))
   }
 })
 function send(method,params={}){return new Promise(res=>{
@@ -25,7 +25,7 @@ const timer=setTimeout(()=>{chrome.kill();process.exit(1)},95000)
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId
  await send('Runtime.enable');await send('Page.enable')
  await send('Emulation.setDeviceMetricsOverride',{width:1200,height:620,deviceScaleFactor:1,mobile:false})
- const page=process.argv[2]||require('node:url').pathToFileURL(path.resolve('index.html')).href
+ const page=process.argv.slice(2).find(arg=>arg&&!arg.startsWith('--'))||require('node:url').pathToFileURL(path.resolve('index.html')).href
  await send('Page.navigate',{url:page})
  await sleep(2300)
  const run=async expression=>{
@@ -51,6 +51,59 @@ const timer=setTimeout(()=>{chrome.kill();process.exit(1)},95000)
   await sleep(450)
   let {data}=await send('Page.captureScreenshot',{format:'jpeg',quality:92})
   fs.writeFileSync(file,Buffer.from(data,'base64'))
+ }
+ if(process.argv.includes('--recovery')){
+   const assert=require('node:assert/strict')
+   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true})
+   await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5})
+   async function until(expr){
+     for(let i=0;i<80;i++){if(await run(expr))return;await sleep(150)}
+     throw Error(expr+' '+await run("document.getElementById('hint')?.textContent"))
+   }
+   async function load(source,mode='lite'){
+     const {identifier}=await send('Page.addScriptToEvaluateOnNewDocument',{source})
+     const url=new URL(page)
+     url.searchParams.set('quality',mode)
+     await send('Page.navigate',{url:url.href})
+     await until("!!document.getElementById('enter')&&!document.getElementById('enter').disabled")
+     await send('Page.removeScriptToEvaluateOnNewDocument',{identifier})
+   }
+   await load(`
+     Object.defineProperty(HTMLMediaElement.prototype,'volume',{set(){throw Error('volume locked')}})
+     Object.defineProperty(navigator,'xr',{value:{}})
+   `)
+   await enter()
+   assert.ok(await run("world.getObjectByName('字迹散沙').geometry.attributes.position.count>1000"))
+   await run("window.loss=renderer.getContext().getExtension('WEBGL_lose_context');loss.loseContext()")
+   await until('interrupted&&paused')
+   await sleep(350)
+   await run('loss.restoreContext()')
+   await until('!interrupted&&last>0&&!sceneBoot.failed')
+   const saved=await run("clock.value")
+   await run("$('freeze').click()")
+   await until('clock.value>'+saved)
+   assert.equal(await run('renderer.getContext().getError()'),0)
+   console.log('Restored context and continued at',saved)
+   await load(`
+     const get=HTMLCanvasElement.prototype.getContext
+     HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='2d'?null:get.call(this,type,...args)}
+   `,'safe')
+   await enter()
+   assert.ok(await run("safeQuality&&canvas.width<=313&&renderer.info.render.triangles>0"))
+   assert.equal(errors,0)
+   await load("HTMLCanvasElement.prototype.getContext=()=>null")
+   assert.ok(await run("sceneBoot.failed&&$('hint').textContent.includes('WebGL 2')"))
+   await run("$('enter').click()")
+   await until("location.search.includes('quality=safe')&&document.getElementById('enter')?.textContent==='进入体验'")
+   await send('Network.enable')
+   await send('Network.setBlockedURLs',{urls:['*experience.js*']})
+   await load('')
+   assert.ok(await run("sceneBoot.failed&&$('hint').textContent.includes('experience.js')&&!$('hint').textContent.includes('WebGL')"))
+   await send('Network.setBlockedURLs',{urls:[]})
+   await run("$('enter').click()")
+   await until("document.getElementById('enter')?.textContent==='进入体验'")
+   console.log('Compatibility mode, blocked canvas, missing script and both retries passed')
+   return
  }
  await capture('cover.jpg')
  await enter()

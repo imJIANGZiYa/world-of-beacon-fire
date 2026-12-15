@@ -44,7 +44,8 @@ function soundscape(){
   let ctx,master,wind,noise,enabled=false,previous=-1
   const active=new Set(),direction=V()
   const score=$('score')
-  score.volume=.56
+  // Some mobile media implementations leave volume under system control.
+  try{score.volume=.56}catch{}
   let pending=false,attempt=0
   // A missing output device is not a bad file. Trying another codec in that
   // case leaves Firefox waiting indefinitely on the final <source>.
