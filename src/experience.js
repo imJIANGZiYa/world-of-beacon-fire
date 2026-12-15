@@ -115,9 +115,8 @@ function installCover(){
       const mode=choices.value==='vr'?beginVR():choices.value==='motion'?motion.start():Promise.resolve()
       await Promise.all([sound,mode])
       if(id!==generation)return
-      listen.seek(0)
-      await listen.begin()
-      if(id!==generation)return
+      // Only rewind if a permission dialog delayed the start.
+      if(listen.time()>.15)listen.seek(0)
       started=true
       $('cover').hidden=true;document.body.classList.remove('opening')
       paused=false;last=0;lastPose=-1
@@ -129,7 +128,7 @@ function installCover(){
       if(renderer.xr.isPresenting)renderer.xr.getSession().end().catch(()=>{})
       enter.disabled=choices.disabled=false
       enter.textContent='重新进入'
-      hint.textContent='配乐加载失败，请重试或静音进入'
+      hint.textContent=listen.outputFailed()?'无可用音频输出，连接耳机或扬声器后重试，或静音进入':'配乐加载失败，请重试或静音进入'
       silent.hidden=false
     }finally{clearTimeout(wait)}
   }

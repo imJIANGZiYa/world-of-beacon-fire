@@ -46,10 +46,27 @@ function soundscape(){
   const score=$('score')
   score.volume=.56
   let pending=false,attempt=0
-  function playMusic(){
+  // A missing output device is not a bad file. Trying another codec in that
+  // case leaves Firefox waiting indefinitely on the final <source>.
+  const outputFailed=()=>/MediaSinkAudioError/i.test(score.error?.message||'')
+  const useBackup=()=>score.src.endsWith('.mp3')&&score.error&&!outputFailed()
+  async function playMusic(){
     const ticket=++attempt
     pending=true
-    return score.play().finally(()=>{if(ticket===attempt)pending=false})
+    let timer
+    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Playback timeout')),12000)})
+    try{
+      try{await Promise.race([score.play(),timeout])}
+      catch(error){
+        if(ticket!==attempt||!useBackup())throw error
+        score.src='wanggui.wav'
+        score.currentTime=clock.value
+        await Promise.race([score.play(),timeout])
+      }
+    }finally{
+      clearTimeout(timer)
+      if(ticket===attempt)pending=false
+    }
   }
   function init(){
     ctx=new AudioContext()
@@ -74,7 +91,7 @@ function soundscape(){
     src.start(t,0,seconds)
   }
   function clear(){
-    if(!ctx)return
+    if(!wind)return
     for(let src of active)src.stop()
     active.clear();previous=-1
     wind.gain.setTargetAtTime(0,ctx.currentTime,.025)
@@ -88,23 +105,29 @@ function soundscape(){
     if(ctx)ctx.suspend().catch(()=>{})
   }
   async function enable(start){
-    if(!ctx)init()
-    if(score.error||score.networkState===3)score.load()
+    if(useBackup())score.src='wanggui.wav'
+    else if(score.error||score.networkState===3)score.load()
     if(!start||score.currentTime!==0)score.currentTime=clock.value
-    // Both calls must run in the original click, before awaiting either promise.
-    const resumed=ctx.resume()
+    // Start both in the click. Firefox may never settle resume() when there
+    // is no default audio endpoint. Only the soundtrack drives the timeline.
     const playing=playMusic()
     const ticket=attempt
-    await Promise.all([resumed,playing])
+    try{
+      if(!ctx)init()
+      ctx.resume().catch(()=>{})
+    }catch{ctx=null}
+    await playing
     if(ticket!==attempt)return
-    // Permission sheets may stay open for seconds. Prime playback without
-    // letting the music run ahead while the scene is waiting for the viewer.
-    if(paused)score.pause()
+    if(score.error)throw score.error
+    if(!start&&paused)score.pause()
     enabled=true;label()
+  }
+  function problem(){
+    return outputFailed()?'无可用音频输出，连接耳机或扬声器后点「开启声音」':'配乐未能播放，点「开启声音」重试'
   }
   function lost(error){
     if(error?.name==='AbortError'||!enabled)return
-    mute();notifyScene('配乐未能播放，点「开启声音」重试')
+    mute();notifyScene(problem())
   }
   score.addEventListener('error',lost)
   score.addEventListener('waiting',()=>{
@@ -112,12 +135,13 @@ function soundscape(){
   })
   $('sound').onclick=()=>{
     if(enabled)mute()
-    else enable(false).catch(()=>{mute();notifyScene('音频加载失败，请检查网络后重试')})
+    else if(!pending)enable(false).catch(()=>{mute();notifyScene(problem())})
   }
   function listen(t,stop,view){
     if(!enabled)return
     if(stop&&!score.paused)score.pause()
     if(!stop&&score.paused&&!pending&&!score.ended)playMusic().catch(lost)
+    if(!ctx||ctx.state!=='running')return
     if(stop||previous>t||t-previous>.36){if(previous!==-1)clear();if(stop)return}
     view.getWorldDirection(direction)
     if(ctx.listener.forwardX){
@@ -147,7 +171,7 @@ function soundscape(){
   listen.time=()=>!enabled?null:score.ended?film.duration:score.currentTime
   listen.seek=t=>{if(enabled){clear();score.currentTime=t}}
   listen.enable=()=>enable(true)
-  listen.begin=()=>enabled?playMusic():Promise.resolve()
+  listen.outputFailed=outputFailed
   listen.mute=mute
   return listen
 }
