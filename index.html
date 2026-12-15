@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>烽烟 · 木偶阵</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#29241f;color:#f7e7c9;font:14px "Songti SC",SimSun,serif;overflow:hidden}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+nav{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;padding:6px 9px;background:#211b16dc;border:1px solid #dbbf8d61;border-radius:4px;transition:opacity .55s;gap:2px}
+span{padding:0 13px 0 9px;letter-spacing:2px;font-size:13px;color:#d9c6a8;border-right:1px solid #ecd6b23b}
+button{font:inherit;letter-spacing:1px;background:none;color:inherit;border:0;padding:7px 12px;cursor:pointer;border-radius:2px}
+button:hover,button:focus-visible{background:#91432f}
+.idle:not(:hover):not(:focus-within){opacity:0;pointer-events:none}
+#status{position:absolute;top:45%;width:100%;text-align:center;letter-spacing:3px}
+@media(max-width:520px){nav span{display:none}button{padding:7px}span{letter-spacing:0;padding:0 7px}}
+#mode{position:fixed;top:22px;right:24px;background:#221b15d9;padding:9px 15px;letter-spacing:.12em;pointer-events:none}
+@media(max-width:650px){nav span{display:none}nav{max-width:96vw;overflow-x:auto}nav button{font-size:13px;padding:8px 5px}}
+#light[aria-pressed=true]{color:#ffdb95;background:#78351e;border-radius:2px}
+#light{white-space:nowrap}
+@media(max-width:790px){nav span{display:none}nav[aria-label="场景控制"]{max-width:96vw;overflow-x:auto;padding:5px;gap:0}nav[aria-label="场景控制"] button{font-size:13px;padding:8px 5px}}
+@media(max-width:430px){nav[aria-label="场景控制"]{white-space:normal;display:grid;grid-template-columns:repeat(4,max-content)}aside button{font-size:12px;padding:7px 6px}}
+#film{position:fixed;left:50%;transform:translateX(-50%);width:min(660px,94vw);bottom:calc(82px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:11px;color:#ead9c0;background:#211d19de;padding:6px 11px;border:1px solid #e3c49754;border-radius:4px;transition:opacity .55s}
+#film button{font-size:13px;white-space:nowrap;padding:7px 5px}
+#film select{background:#251e19;color:#e7d5bb;font:inherit;border:0;padding:5px 0}
+#film output{font:13px Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#film input{flex:1;min-width:40px;accent-color:#cb9861;cursor:pointer}
+#light[aria-pressed=true]{background:#4f4339;color:#e9d8bb}
+@media(max-width:500px){#film{bottom:calc(108px + env(safe-area-inset-bottom));gap:4px;padding:4px}#film output{font-size:12px}#film select{font-size:12px}}
+@media(max-width:560px){#film{display:grid;grid-template-columns:auto auto auto auto;justify-content:space-between;bottom:calc(108px + env(safe-area-inset-bottom))}
+#seek{grid-row:2;grid-column:1/4}#stamp{grid-row:2;grid-column:4;justify-self:end}#film button{font-size:12px}}
+</style>
+</head>
+<body>
+<div id="status">正在绘制旷野…</div>
+<audio id="score" preload="none" src="wanggui.wav"></audio>
+<section id="film" aria-label="战场叙事">
+<select id="chapter" aria-label="章节"><option>壹　静默行军</option><option>贰　烟火骤起</option><option>叁　相继倒下</option><option>肆　硝烟散去</option></select>
+<select id="rate" title="人物动作采样率" aria-label="人物动作采样率"><option value="30">人偶 30 帧</option><option value="24">人偶 24 帧</option><option value="15">人偶 15 帧</option><option value="60">人偶 60 帧</option></select>
+<input type="range" id="seek" min="0" max="60" value="0" step=".01" aria-label="叙事进度">
+<output id="stamp">0:00 / 1:00</output><button id="sound" aria-pressed="false">开启声音</button><button id="again">重播</button>
+</section>
+<div id="mode" hidden></div><nav aria-label="场景控制"><span>拖动环看 · B 对比</span><button id="light" title="L 切换光照" aria-pressed="true">增强光照</button><button onclick="location.href='puppet.html'">木偶</button><button id="gate">城关</button><button id="ridge">远山</button><button id="home" title="R">归位</button><button id="freeze" title="空格">暂停</button><button id="full">全屏</button><button id="vr" hidden>进入 VR</button></nav>
+<script src="vendor/three.min.js"></script>
+<script src="src/light.js"></script><script src="src/motion.js"></script><script src="src/paint.js"></script>
+<script src="src/puppet.js"></script>
+<script src="src/ranges.js"></script><script src="src/field.js"></script>
+<script src="src/fortress.js"></script><script src="src/air.js"></script><script src="src/gaze.js"></script><script src="src/march.js"></script><script src="src/props.js"></script><script src="src/wallcast.js"></script><script src="src/cinders.js"></script><script src="src/story.js"></script><script src="src/epilogue.js"></script><script src="src/main.js"></script>
+</body></html>
+

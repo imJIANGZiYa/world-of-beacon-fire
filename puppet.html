@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>木偶兵 · 烽烟</title>
+<style>
+:root{color:#39281e;background:#d8bd99;font:15px "Songti SC",SimSun,serif}
+body{margin:0;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,aside,nav{position:fixed;display:flex;align-items:center;gap:14px}
+header{left:4vw;top:5vh;align-items:flex-start;pointer-events:none}
+h1{font-weight:500;letter-spacing:.13em;font-size:clamp(27px,3.1vw,46px);margin:0 0 7px}
+small{font-size:12px;letter-spacing:.24em}
+.seal{background:#8d3121;color:#f3d9b1;writing-mode:vertical-rl;padding:7px 5px;letter-spacing:4px;border:1px solid #8d3121;box-shadow:inset 0 0 0 2px #e4be93}
+a,button{font:inherit;color:inherit;letter-spacing:.11em;text-decoration:none;background:none;border:none;padding:9px 11px;cursor:pointer}
+a{position:fixed;right:4vw;top:5vh;border-bottom:1px solid #5c402aaa}
+nav{left:4vw;top:46%;align-items:stretch;flex-direction:column;border-left:1px solid #68462d66;gap:7px}
+button:hover,a:hover{color:#922e1e}
+button[aria-pressed=true]{color:#792519;box-shadow: -3px 0 #922e1e;background:linear-gradient(90deg,#ae5e3422,transparent)}
+aside{right:4vw;bottom:5vh;gap:5px}
+aside button{border:1px solid #68462d88;border-radius:2px}
+footer{bottom:5vh;left:4vw;font-size:13px;letter-spacing:.11em;line-height:1.8;color:#644b36}
+@media(max-width:730px){
+ header, a{top:3vh}header{gap:7px}small{font-size:10px}
+ footer{display:none}aside,nav{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+ nav{flex-direction:row;top:auto;bottom:10vh;gap:0;border-left:none}
+ button[aria-pressed=true]{box-shadow:0 -2px #922e1e}aside{bottom:3vh}button{padding:7px 9px}
+}
+#light[aria-pressed=true]{color:#ffdb95;background:#78351e;border-radius:2px}
+#light{white-space:nowrap}
+@media(max-width:790px){nav span{display:none}nav[aria-label="场景控制"]{max-width:96vw;overflow-x:auto;padding:5px;gap:0}nav[aria-label="场景控制"] button{font-size:13px;padding:8px 5px}}
+@media(max-width:430px){nav[aria-label="场景控制"]{white-space:normal;display:grid;grid-template-columns:repeat(4,max-content)}aside button{font-size:12px;padding:7px 6px}}
+.motion{position:fixed;right:4vw;top:40%;width:164px;border-top:1px solid #7e5739a8;padding-top:14px}
+.motion label{font-size:12px;letter-spacing:3px}
+.motion select{appearance:auto;background:transparent;color:inherit;font:inherit;border:none;margin-left:8px;padding:4px;cursor:pointer}
+.motion input{display:block;width:100%;margin:16px 0 6px;accent-color:#852d20;cursor:pointer}
+.motion div{display:flex;align-items:center;justify-content:space-between}
+.motion button{font-size:14px;padding-left:0}
+.motion output{font:12px Georgia,serif;font-variant-numeric:tabular-nums}
+@media(max-width:730px){
+ .motion{top:11vh;left:5vw;width:90vw;display:flex;align-items:center;gap:9px;padding:4px 0}
+ .motion label{white-space:nowrap;letter-spacing:0}.motion select{margin:0}
+ .motion input{margin:0;min-width:40px;flex:1}.motion button{white-space:nowrap}.motion output{display:none}
+}
+</style>
+</head>
+<body>
+<canvas aria-label="可旋转的木偶兵模型"></canvas>
+<header><div class="seal">烽烟</div><div><h1>木偶兵</h1><small>壹 · 朱漆步卒</small></div></header>
+<a href="index.html">返回战场 ↗</a>
+<nav aria-label="模型视角">
+<button data-view="front">正面</button><button data-view="side">侧面</button><button data-view="back">背面</button><button data-view="face">面具</button><button data-view="arm">肩甲</button>
+</nav>
+<section class="motion" aria-label="动作预览">
+<label>动作<select id="clip"><option value="wait">静候</option><option value="turn" selected>回望</option><option value="step">试步</option><option value="flinch">惊退</option></select></label>
+<input id="cursor" type="range" min="0" max="4.8" step="0.001" value="0" aria-label="动作进度">
+<div><button id="play">暂停</button><output id="time">0.0 / 4.8 s</output></div>
+</section>
+<aside><button id="light" title="L 切换光照" aria-pressed="true">增强光照</button><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button><button id="spin">自动旋转</button><button id="reset">复位</button></aside>
+<footer>拖动旋转　·　滚轮缩放<br>右键拖动平移　·　双击复位　·　B 对比材质</footer>
+<script src="vendor/three.min.js"></script>
+<script src="src/light.js"></script><script src="src/motion.js"></script><script src="src/paint.js"></script><script src="src/puppet.js"></script><script src="src/studio.js"></script>
+</body></html>
